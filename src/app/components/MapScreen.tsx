@@ -2,7 +2,7 @@ import { useBottomModal } from "@/hooks/useBottomModal";
 import { MarkerData } from "@/types";
 import { MaterialIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -14,6 +14,7 @@ import MapView, { LatLng, LongPressEvent } from "react-native-maps";
 
 import { colors } from "@/constants/colors";
 import { useDatabase } from "@/contexts/DatabaseContext";
+import { useFocusEffect } from "expo-router";
 import CreateMarkerModal from "./markers/CreateMarkerModal";
 import CustomMarker from "./markers/CustomMarker";
 import MarkerModal from "./markers/MarkerModal";
@@ -25,6 +26,13 @@ export default function MapScreen() {
   const [selectedMarker, setSelectedMarker] = useState<MarkerData | null>(null);
   const [tempCoordinate, setTempCoordinate] = useState<LatLng | null>(null);
   const [isLoadingLocation, setIsLoadingLocation] = useState(false);
+  const [markersVersion, setMarkersVersion] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      setMarkersVersion((v) => v + 1);
+    }, []),
+  );
 
   const { BottomModal, open, close } = useBottomModal();
 
@@ -109,7 +117,7 @@ export default function MapScreen() {
         >
           {markers.map((marker) => (
             <CustomMarker
-              key={marker.id}
+              key={`${marker.id}-${markersVersion}`}
               marker={marker}
               onPress={() => handleMarkerPress(marker)}
             />
