@@ -36,13 +36,6 @@ export default function MapScreen() {
 
   const { BottomModal, open, close } = useBottomModal();
 
-  const initialRegion = {
-    latitude: 58.0105,
-    longitude: 56.2502,
-    latitudeDelta: 0.05,
-    longitudeDelta: 0.05,
-  };
-
   const goToMyLocation = async () => {
     setIsLoadingLocation(true);
     try {
@@ -108,7 +101,6 @@ export default function MapScreen() {
       <View style={styles.mapContainer}>
         <MapView
           ref={mapRef}
-          initialRegion={initialRegion}
           showsUserLocation={true}
           showsMyLocationButton={false}
           onLongPress={handleLongPress}
