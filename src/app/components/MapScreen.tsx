@@ -14,6 +14,8 @@ import MapView, { LatLng, LongPressEvent } from "react-native-maps";
 
 import { colors } from "@/constants/colors";
 import { useDatabase } from "@/contexts/DatabaseContext";
+import { useLocation } from "@/hooks/useLocation";
+import { useProximityNotifications } from "@/hooks/useProximityNotifications";
 import { useFocusEffect } from "expo-router";
 import CreateMarkerModal from "./markers/CreateMarkerModal";
 import CustomMarker from "./markers/CustomMarker";
@@ -25,8 +27,19 @@ export default function MapScreen() {
   const { markers, addMarker, deleteMarker, renameMarker } = useDatabase();
   const [selectedMarker, setSelectedMarker] = useState<MarkerData | null>(null);
   const [tempCoordinate, setTempCoordinate] = useState<LatLng | null>(null);
-  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
   const [markersVersion, setMarkersVersion] = useState(0);
+  const {
+    location,
+    error: locationError,
+    isLoading: isLoadingLocation,
+    retry: retryLocation,
+  } = useLocation();
+
+  useProximityNotifications({
+    location,
+    markers,
+    config: { thresholdMeters: 100, hysteresisMeters: 20 },
+  });
 
   useFocusEffect(
     useCallback(() => {
@@ -36,33 +49,48 @@ export default function MapScreen() {
 
   const { BottomModal, open, close } = useBottomModal();
 
-  const goToMyLocation = async () => {
-    setIsLoadingLocation(true);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-
-      if (status !== "granted") {
-        Alert.alert("Ошибка", "Отказано в доступе к геолокации.");
-        setIsLoadingLocation(false);
-        return;
-      }
-
-      const location = await Location.getCurrentPositionAsync({});
-      const userRegion = {
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        latitudeDelta: 0.05,
-        longitudeDelta: 0.05,
-      };
-
-      mapRef.current?.animateToRegion(userRegion, 1000);
-    } catch (error) {
-      console.error("Ошибка при получении геолокации: ", error);
-      Alert.alert("Ошибка", "Не удалось определить местоположение.");
-    } finally {
-      setIsLoadingLocation(false);
+  const goToMyLocation = useCallback(async () => {
+    if (location) {
+      mapRef.current?.animateToRegion(
+        {
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude,
+          latitudeDelta: 0.05,
+          longitudeDelta: 0.05,
+        },
+        1000,
+      );
+      return;
     }
-  };
+
+    // fallback, если первый апдейт ещё не пришёл
+    try {
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== "granted") {
+        const { status: reqStatus } =
+          await Location.requestForegroundPermissionsAsync();
+        if (reqStatus !== "granted") {
+          Alert.alert("Ошибка", "Отказано в доступе к геолокации.");
+          return;
+        }
+      }
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      mapRef.current?.animateToRegion(
+        {
+          latitude: loc.coords.latitude,
+          longitude: loc.coords.longitude,
+          latitudeDelta: 0.05,
+          longitudeDelta: 0.05,
+        },
+        1000,
+      );
+    } catch (e) {
+      console.error("goToMyLocation failed:", e);
+      Alert.alert("Ошибка", "Не удалось определить местоположение.");
+    }
+  }, [location]);
 
   useEffect(() => {
     goToMyLocation();

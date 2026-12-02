@@ -41,3 +41,16 @@ export interface DatabaseContextType {
   isLoading: boolean;
   error: Error | null;
 }
+
+export interface ActiveNotification {
+  markerId: number;
+  notificationId: string;
+  timestamp: number;
+}
+
+export interface ProximityConfig {
+  /** Радиус срабатывания в метрах */
+  thresholdMeters: number;
+  /** Гистерезис (м) — чтобы не дёргалось на границе зоны */
+  hysteresisMeters?: number;
+}
