@@ -63,7 +63,6 @@ export default function MapScreen() {
       return;
     }
 
-    // fallback, если первый апдейт ещё не пришёл
     try {
       const { status } = await Location.getForegroundPermissionsAsync();
       if (status !== "granted") {

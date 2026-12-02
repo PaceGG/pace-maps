@@ -14,7 +14,6 @@ export const DEFAULT_LOCATION_CONFIG: LocationConfig = {
   distanceInterval: 5,
 };
 
-/** Регион, на который анимируем камеру */
 const DEFAULT_CAMERA_DELTA = 0.05;
 const CAMERA_ANIMATION_MS = 1000;
 
@@ -23,21 +22,14 @@ export interface UseLocationResult {
   error: string | null;
   isLoading: boolean;
   isTracking: boolean;
-  /** Перейти к текущей позиции (или запросить её, если ещё нет) */
   goToMyLocation: () => Promise<void>;
-  /** Перезапустить трекинг (например, после отказа в разрешении) */
   retry: () => void;
 }
 
 interface UseLocationOptions {
   config?: LocationConfig;
   enabled?: boolean;
-  /**
-   * Геттер на MapView. Передаём функцию, а не сам ref,
-   * чтобы хук не зависел от react-native-maps и не тянул его типы.
-   */
   getMapRef?: () => MapView | null;
-  /** Колбэк на случай ошибки, чтобы UI мог показать Alert */
   onError?: (message: string) => void;
 }
 
@@ -55,13 +47,11 @@ export const useLocation = ({
   const [isTracking, setIsTracking] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
 
-  // чтобы onError не пересоздавал эффект при каждом рендере
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
   const retry = useCallback(() => setRetryToken((t) => t + 1), []);
 
-  // --- подписка на обновления ---
   useEffect(() => {
     if (!enabled) return;
 
@@ -140,7 +130,6 @@ export const useLocation = ({
     config.distanceInterval,
   ]);
 
-  // --- переход к текущей позиции ---
   const goToMyLocation = useCallback(async () => {
     const animateTo = (lat: number, lon: number) => {
       getMapRef?.()?.animateToRegion(
@@ -154,13 +143,11 @@ export const useLocation = ({
       );
     };
 
-    // 1. Уже есть координаты — просто анимируем
     if (location) {
       animateTo(location.coords.latitude, location.coords.longitude);
       return;
     }
 
-    // 2. Первого апдейта ещё нет — запрашиваем разово
     setIsLoading(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -174,7 +161,7 @@ export const useLocation = ({
         accuracy: Location.Accuracy.Balanced,
       });
 
-      setLocation(loc); // чтобы пункт 2 увидел координаты
+      setLocation(loc);
       setError(null);
       animateTo(loc.coords.latitude, loc.coords.longitude);
     } catch (e) {
