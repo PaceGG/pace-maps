@@ -1,4 +1,4 @@
-import type { LocationObject } from "expo-location";
+import { LocationObject } from "expo-location";
 import type { MarkerData, ProximityConfig } from "../types";
 import { notificationManager } from "./notifications";
 
@@ -23,13 +23,9 @@ export const calculateDistance = (
 
 export const DEFAULT_PROXIMITY: ProximityConfig = {
   thresholdMeters: 100,
-  hysteresisMeters: 20, // выход из зоны — на 20 м дальше
+  hysteresisMeters: 20,
 };
 
-/**
- * Проверяет расстояние до всех меток и управляет уведомлениями.
- * Возвращает карту markerId -> расстояние (полезно для UI).
- */
 export const checkProximity = (
   userLocation: LocationObject,
   markers: MarkerData[],
@@ -51,12 +47,10 @@ export const checkProximity = (
     const isActive = notificationManager.isActive(marker.id);
 
     if (!isActive && distance <= config.thresholdMeters) {
-      // Вошли в зону — показываем (fire-and-forget, менеджер сам защитит от дублей)
       notificationManager
         .showNotification(marker)
         .catch((e) => console.warn("showNotification failed:", e));
     } else if (isActive && distance > config.thresholdMeters + hysteresis) {
-      // Вышли из зоны с запасом — убираем
       notificationManager
         .removeNotification(marker.id)
         .catch((e) => console.warn("removeNotification failed:", e));

@@ -17,24 +17,22 @@ export const useProximityNotifications = ({
   config = DEFAULT_PROXIMITY,
   enabled = true,
 }: Params) => {
-  // Актуальные markers без перезапуска эффекта на каждый рендер
   const markersRef = useRef(markers);
   markersRef.current = markers;
 
-  // Запрос разрешений один раз
   useEffect(() => {
-    notificationManager
-      .requestPermissions()
-      .catch((e) => console.warn("Notification permission:", e.message));
+    notificationManager.requestPermissions();
+
+    return () => {
+      notificationManager.removeAll();
+    };
   }, []);
 
-  // Проверка приближения при каждом обновлении координат
   useEffect(() => {
     if (!enabled || !location) return;
     checkProximity(location, markersRef.current, config);
   }, [location, enabled, config.thresholdMeters, config.hysteresisMeters]);
 
-  // Очистка уведомлений при удалении меток или размонтировании
   useEffect(() => {
     const existingIds = new Set(markers.map((m) => m.id));
     for (const id of notificationManager.getActiveMarkerIds()) {
@@ -43,11 +41,4 @@ export const useProximityNotifications = ({
       }
     }
   }, [markers]);
-
-  useEffect(() => {
-    return () => {
-      // при размонтировании снимаем все уведомления этого экрана
-      notificationManager.removeAll();
-    };
-  }, []);
 };

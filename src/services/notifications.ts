@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { Alert } from "react-native";
 import type { ActiveNotification, MarkerData } from "../types";
 
 // Глобальный обработчик — показывать уведомление, когда приложение активно
@@ -14,7 +15,6 @@ Notifications.setNotificationHandler({
 
 export class NotificationManager {
   private activeNotifications = new Map<number, ActiveNotification>();
-  /** Защита от гонок: маркеры, для которых уже идёт создание уведомления */
   private pending = new Set<number>();
 
   async requestPermissions(): Promise<boolean> {
@@ -23,7 +23,8 @@ export class NotificationManager {
 
     const { status } = await Notifications.requestPermissionsAsync();
     if (status !== "granted") {
-      throw new Error("Разрешение на уведомления не получено");
+      Alert.alert("Разрешение на уведомления не получено");
+      return false;
     }
     return true;
   }
@@ -37,9 +38,7 @@ export class NotificationManager {
   }
 
   async showNotification(marker: MarkerData): Promise<void> {
-    // 1. Уже показано — выходим
     if (this.activeNotifications.has(marker.id)) return;
-    // 2. Уже в процессе создания — выходим (защита от гонки)
     if (this.pending.has(marker.id)) return;
 
     this.pending.add(marker.id);
@@ -47,13 +46,12 @@ export class NotificationManager {
       const notificationId = await Notifications.scheduleNotificationAsync({
         content: {
           title: "Вы рядом с меткой!",
-          body: `Вы находитесь рядом с точкой «${marker.name}».`,
+          body: `Вы находитесь рядом с точкой: ${marker.name}.`,
           data: { markerId: marker.id },
         },
-        trigger: null, // сразу
+        trigger: null,
       });
 
-      // Перепроверка: пока ждали — метку могли удалить
       if (!this.pending.has(marker.id)) {
         await Notifications.cancelScheduledNotificationAsync(notificationId);
         return;
@@ -70,8 +68,6 @@ export class NotificationManager {
   }
 
   async removeNotification(markerId: number): Promise<void> {
-    // Если создание ещё в процессе — просто снимаем флаг pending,
-    // showNotification сам отменит уведомление после await.
     this.pending.delete(markerId);
 
     const notification = this.activeNotifications.get(markerId);
@@ -81,15 +77,13 @@ export class NotificationManager {
       await Notifications.cancelScheduledNotificationAsync(
         notification.notificationId,
       );
-    } catch (e) {
-      // Уведомление могло быть уже удалено пользователем — не критично
-      console.warn("cancelScheduledNotificationAsync failed:", e);
+    } catch (error) {
+      console.warn("cancelScheduledNotificationAsync failed:", error);
     } finally {
       this.activeNotifications.delete(markerId);
     }
   }
 
-  /** Очистить все активные уведомления (например, при размонтировании экрана) */
   async removeAll(): Promise<void> {
     const ids = this.getActiveMarkerIds();
     await Promise.all(ids.map((id) => this.removeNotification(id)));
